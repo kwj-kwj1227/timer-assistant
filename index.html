@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- WakeLock Polyfill (NoSleep.js) 作為備用 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nosleep/0.12.0/NoSleep.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2196F3;
+            --success-color: #4CAF50;
+            --danger-color: #f44336;
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --tab-active: #2196F3;
+            --tab-inactive: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: var(--text-main);
+            font-size: 24px;
+            margin-bottom: 30px;
+        }
+
+        .clock-display {
+            margin-bottom: 30px;
+        }
+
+        .clock-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .time-value {
+            font-size: 48px;
+            font-weight: bold;
+            color: var(--primary-color);
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 4px rgba(33, 150, 243, 0.2);
+        }
+
+        /* 模式切換 Tabs */
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            background-color: var(--tab-inactive);
+            overflow: hidden;
+            transition: opacity 0.3s ease;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px 10px;
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .tab.active {
+            background-color: var(--tab-active);
+            color: white;
+            box-shadow: 0 2px 10px rgba(33, 150, 243, 0.3);
+        }
+
+        .settings-area {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            min-height: 90px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .settings-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        /* 模式一：固定間隔 */
+        .interval-options {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .interval-btn {
+            background-color: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .interval-btn.selected {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background-color: rgba(33, 150, 243, 0.05);
+        }
+        
+        .interval-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 模式二：目標時間 */
+        .input-group {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="number"] {
+            width: 70px;
+            height: 50px;
+            font-size: 24px;
+            text-align: center;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            color: var(--text-main);
+            background-color: white;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+        
+        input[type="number"]:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+        }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .separator {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--text-main);
+        }
+
+        .start-btn {
+            background-color: var(--success-color);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: transform 0.1s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .start-btn:active {
+            transform: translateY(0);
+        }
+
+        .start-btn.running {
+            background-color: var(--danger-color);
+            box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+        }
+        
+        .start-btn.running:hover {
+            background-color: #d32f2f;
+            box-shadow: 0 6px 20px rgba(244, 67, 54, 0.4);
+        }
+
+        .status-msg {
+            margin-top: 15px;
+            font-size: 13px;
+            color: var(--text-muted);
+            min-height: 40px;
+            line-height: 1.4;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+        
+        .disabled-tabs {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>時間意識助手</h1>
+
+    <div class="clock-display">
+        <div class="clock-label" id="modeDisplayLabel">當前時刻</div>
+        <div class="time-value" id="currentTime">--:--:--</div>
+    </div>
+
+    <!-- 模式切換 -->
+    <div class="tabs" id="modeTabs">
+        <div class="tab active" data-mode="fixed" onclick="switchMode('fixed')">規律報時</div>
+        <div class="tab" data-mode="target" onclick="switchMode('target')">事件倒數</div>
+    </div>
+
+    <!-- 設定區域 -->
+    <div class="settings-area">
+        
+        <!-- 模式一：固定間隔 -->
+        <div id="fixedSettings">
+            <span class="settings-label">選擇報時頻率 (分鐘)</span>
+            <div class="interval-options">
+                <button class="interval-btn" data-val="2" onclick="selectInterval(2)">2</button>
+                <button class="interval-btn selected" data-val="5" onclick="selectInterval(5)">5</button>
+                <button class="interval-btn" data-val="10" onclick="selectInterval(10)">10</button>
+            </div>
+        </div>
+
+        <!-- 模式二：目標倒數 -->
+        <div id="targetSettings" class="hidden">
+            <span class="settings-label">設定目標時間 (24小時制)</span>
+            <div class="input-group">
+                <input type="number" id="targetHour" min="0" max="23" placeholder="00">
+                <span class="separator">:</span>
+                <input type="number" id="targetMin" min="0" max="59" placeholder="00">
+            </div>
+        </div>
+
+    </div>
+
+    <button id="mainBtn" class="start-btn" onclick="toggleAssistant()">啟動助手</button>
+    <div id="statusMsg" class="status-msg">選擇模式後點擊啟動</div>
+</div>
+
+<script>
+    // --- UI 元素 ---
+    const timeDisplay = document.getElementById('currentTime');
+    const hourInput = document.getElementById('targetHour');
+    const minInput = document.getElementById('targetMin');
+    const mainBtn = document.getElementById('mainBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const fixedSettings = document.getElementById('fixedSettings');
+    const targetSettings = document.getElementById('targetSettings');
+    const intervalBtns = document.querySelectorAll('.interval-btn');
+    const tabs = document.querySelectorAll('.tab');
+    const modeTabsContainer = document.getElementById('modeTabs');
+
+    // --- 狀態變數 ---
+    let isRunning = false;
+    let currentMode = 'fixed'; // 'fixed' | 'target'
+    let selectedInterval = 5;  // 模式一的預設頻率
+    
+    // 計時器相關
+    let clockInterval;
+    let assistantInterval;
+    
+    // --- Wake Lock 變數 ---
+    let wakeLock = null;
+    let noSleep = null;
+
+    // ==========================================
+    // 初始載入與時鐘
+    // ==========================================
+    function init() {
+        updateClock();
+        clockInterval = setInterval(updateClock, 1000);
+
+        const now = new Date();
+        // 預設事件倒數的時間為當下加 1 小時，看起來比較合理
+        let defaultTarget = new Date(now.getTime() + 60 * 60 * 1000);
+        hourInput.value = defaultTarget.getHours().toString().padStart(2, '0');
+        minInput.value = defaultTarget.getMinutes().toString().padStart(2, '0');
+        
+        if ('speechSynthesis' in window) {
+             const synth = window.speechSynthesis;
+             // 嘗試預載語音
+             synth.onvoiceschanged = () => synth.getVoices();
+        }
+        
+        // 初始化 NoSleep 作為備用
+        noSleep = new NoSleep();
+        
+        // 處理頁面可見性改變 (當使用者切換 App 後回來，可能需要重新申請 WakeLock)
+        document.addEventListener('visibilitychange', async () => {
+            if (wakeLock !== null && document.visibilityState === 'visible') {
+                await requestWakeLock();
+            }
+        });
+    }
+
+    function updateClock() {
+        const now = new Date();
+        const h = now.getHours().toString().padStart(2, '0');
+        const m = now.getMinutes().toString().padStart(2, '0');
+        const s = now.getSeconds().toString().padStart(2, '0');
+        timeDisplay.textContent = `${h}:${m}:${s}`;
+    }
+
+    // ==========================================
+    // UI 互動切換
+    // ==========================================
+    function switchMode(mode) {
+        if (isRunning) return; // 運行中不允許切換
+        currentMode = mode;
+        
+        // Tab UI
+        tabs.forEach(t => t.classList.remove('active'));
+        document.querySelector(`.tab[data-mode="${mode}"]`).classList.add('active');
+
+        // Settings UI
+        if (mode === 'fixed') {
+            fixedSettings.classList.remove('hidden');
+            targetSettings.classList.add('hidden');
+            statusMsg.textContent = `等待啟動... 每 ${selectedInterval} 分鐘規律報時`;
+        } else {
+            fixedSettings.classList.add('hidden');
+            targetSettings.classList.remove('hidden');
+            statusMsg.textContent = "等待啟動... 階梯式倒數報時";
+        }
+    }
+
+    function selectInterval(val) {
+        if (isRunning) return;
+        selectedInterval = val;
+        intervalBtns.forEach(btn => btn.classList.remove('selected'));
+        document.querySelector(`.interval-btn[data-val="${val}"]`).classList.add('selected');
+        statusMsg.textContent = `等待啟動... 每 ${selectedInterval} 分鐘規律報時`;
+    }
+
+    // ==========================================
+    // 語音引擎
+    // ==========================================
+    function speakTime(h, m) {
+        if (!('speechSynthesis' in window)) {
+            console.error("目前瀏覽器不支援 Web Speech API");
+            return;
+        }
+
+        const msg = new SpeechSynthesisUtterance();
+        // 嚴格規範極簡內容：「現在時刻，X 點 X 分」
+        msg.text = `現在時刻，${h}點${m}分`; 
+        msg.lang = 'zh-TW';
+        msg.rate = 1.0;
+        msg.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const twVoice = voices.find(v => v.lang.includes('zh-TW')) || voices.find(v => v.lang.includes('zh-HK')) || voices.find(v => v.lang.includes('zh-CN'));
+        if (twVoice) {
+            msg.voice = twVoice;
+        }
+
+        window.speechSynthesis.speak(msg);
+    }
+
+    // 解除 iOS 靜音限制
+    function unlockAudio() {
+        if ('speechSynthesis' in window) {
+            const silentMsg = new SpeechSynthesisUtterance('');
+            silentMsg.volume = 0;
+            window.speechSynthesis.speak(silentMsg);
+        }
+    }
+
+    // ==========================================
+    // 喚醒鎖定引擎 (Wake Lock / NoSleep)
+    // ==========================================
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator) {
+                wakeLock = await navigator.wakeLock.request('screen');
+                wakeLock.addEventListener('release', () => {
+                    console.log('Screen Wake Lock 被釋放');
+                });
+                console.log('Screen Wake Lock 啟動成功');
+            } else {
+                // Fallback 到 NoSleep.js (主要針對舊版 iOS Safari)
+                noSleep.enable();
+                console.log('NoSleep.js 啟動成功');
+            }
+        } catch (err) {
+            console.error(`Wake Lock 啟動失敗: ${err.name}, ${err.message}`);
+            // 如果原生 API 失敗，嘗試使用備案
+            noSleep.enable();
+        }
+    }
+
+    function releaseWakeLock() {
+        if (wakeLock !== null) {
+            wakeLock.release()
+                .then(() => {
+                    wakeLock = null;
+                });
+        }
+        if (noSleep) {
+            noSleep.disable();
+        }
+    }
+
+    // ==========================================
+    // 核心邏輯
+    // ==========================================
+    function toggleAssistant() {
+        if (isRunning) {
+            stopAssistant();
+        } else {
+            startAssistant();
+        }
+    }
+
+    function stopAssistant() {
+        isRunning = false;
+        clearInterval(assistantInterval);
+        
+        releaseWakeLock(); // 釋放螢幕鎖定
+        
+        // 恢復 UI 狀態
+        mainBtn.textContent = "啟動助手";
+        mainBtn.classList.remove('running');
+        
+        hourInput.disabled = false;
+        minInput.disabled = false;
+        intervalBtns.forEach(btn => btn.disabled = false);
+        modeTabsContainer.classList.remove('disabled-tabs');
+
+        statusMsg.innerHTML = "已停止。<br>選擇模式後點擊啟動";
+    }
+
+    function startAssistant() {
+        // 先解除音頻限制
+        unlockAudio();
+        
+        // 請求螢幕常亮 (必須在使用者點擊事件中觸發)
+        requestWakeLock();
+        
+        const now = new Date();
+        lastAnnouncedMin = -1; // 強制第一次檢查有機會報時（取決於邏輯）
+
+        if (currentMode === 'target') {
+            const hVal = parseInt(hourInput.value);
+            const mVal = parseInt(minInput.value);
+
+            if (isNaN(hVal) || isNaN(mVal) || hVal < 0 || hVal > 23 || mVal < 0 || mVal > 59) {
+                alert("請輸入有效的數字（小時 0-23，分鐘 0-59）");
+                return;
+            }
+            calculateTarget(hVal, mVal);
+            statusMsg.innerHTML = `階梯倒數模式運行中...<br>目標: <b>${hVal.toString().padStart(2, '0')}:${mVal.toString().padStart(2, '0')}</b>`;
+        } else {
+            statusMsg.innerHTML = `規律報時運行中...<br>頻率: 每 <b>${selectedInterval}</b> 分鐘`;
+            // 如果是規律報時，啟動當下如果剛好是可以被整除的分鐘，就先發聲一次，確保使用者知道有設定成功
+            if (now.getMinutes() % selectedInterval === 0) {
+                // 不立刻發聲避免跟 unlockAudio 衝突太快，交給 checkLogic 即可
+            }
+        }
+
+        // 鎖定 UI 避免運行中更改設定
+        isRunning = true;
+        mainBtn.textContent = "停止";
+        mainBtn.classList.add('running');
+        
+        hourInput.disabled = true;
+        minInput.disabled = true;
+        intervalBtns.forEach(btn => btn.disabled = true);
+        modeTabsContainer.classList.add('disabled-tabs');
+
+        checkLogic(); // 立即檢查一次
+        assistantInterval = setInterval(checkLogic, 10000); // 每 10 秒檢查一次
+    }
+
+    function calculateTarget(h, m) {
+        targetDate = new Date();
+        targetDate.setHours(h, m, 0, 0);
+
+        // 如果設定的時間已經過去了，就當作是隔天的這個時間
+        if (targetDate <= new Date()) {
+            targetDate.setDate(targetDate.getDate() + 1);
+        }
+    }
+
+    function checkLogic() {
+        if (!isRunning) return;
+
+        const now = new Date();
+        const currMin = now.getMinutes();
+        const currHour = now.getHours();
+
+        // 防止同一分鐘內重複報時
+        if (currMin !== lastAnnouncedMin) {
+            let shouldAnnounce = false;
+
+            if (currentMode === 'fixed') {
+                // ---------- 模式一：規律報時 ----------
+                // 只要當下的分鐘數可以被設定的頻率整除，就報時
+                if (currMin % selectedInterval === 0) {
+                    shouldAnnounce = true;
+                }
+            } else {
+                // ---------- 模式二：事件倒數 ----------
+                const diffMs = targetDate.getTime() - now.getTime();
+                const diffMins = diffMs / (1000 * 60);
+
+                if (diffMins > 0) {
+                    // 到達目標前
+                    if (diffMins > 30) {
+                        if (currMin % 10 === 0) shouldAnnounce = true;
+                    } else if (diffMins > 10 && diffMins <= 30) {
+                        if (currMin % 5 === 0) shouldAnnounce = true;
+                    } else if (diffMins <= 10) {
+                        if (currMin % 2 === 0) shouldAnnounce = true;
+                    }
+                } else {
+                    // 到達目標後 (diffMins <= 0)
+                    const passedMins = Math.floor(Math.abs(diffMins));
+                    
+                    // 自動轉為固定每 2 分鐘報時一次 (包含剛剛好到達 0 的那一分)
+                    if (currMin % 2 === 0) {
+                        shouldAnnounce = true;
+                    }
+                    
+                    // 更新狀態訊息，明確告知已經超過時間
+                    const hVal = hourInput.value.padStart(2, '0');
+                    const mVal = minInput.value.padStart(2, '0');
+                    statusMsg.innerHTML = `目標時間 <b>${hVal}:${mVal}</b> 已達！<br>現轉為每 2 分鐘報時一次 (已過 ${passedMins} 分)`;
+                }
+            }
+
+            // 執行語音播放
+            if (shouldAnnounce) {
+                speakTime(currHour, currMin);
+                lastAnnouncedMin = currMin; // 記錄下來，確保這一分鐘不會再報第二次
+            }
+        }
+    }
+
+    // 啟動
+    window.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
